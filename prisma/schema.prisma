@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================
+// USER
+// =====================================================
+model User {
+  id          String   @id @default(cuid())
+  clerkId     String   @unique
+  email       String   @unique
+  firstName   String?
+  lastName    String?
+  imageUrl    String?
+  phone       String?
+  role        UserRole @default(USER)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  properties      Property[]         @relation("PropertyOwner")
+  savedProperties SavedProperty[]
+  inquiries       PropertyInquiry[]
+  visits          PropertyVisit[]
+  searches        RecentSearch[]
+
+  @@index([clerkId])
+  @@index([email])
+}
+
+enum UserRole {
+  USER
+  AGENT
+  ADMIN
+}
+
+// =====================================================
+// PROPERTY
+// =====================================================
+model Property {
+  id              String         @id @default(cuid())
+  title           String
+  slug            String         @unique
+  description     String         @db.Text
+  price           Float
+  pricePerSqft    Float?
+  bedrooms        Int
+  bathrooms       Int
+  area            Float          // in sqft
+  propertyType    PropertyType
+  listingType     ListingType    @default(SALE)
+  status          PropertyStatus @default(ACTIVE)
+
+  // Location
+  address         String
+  city            String
+  state           String
+  country         String         @default("India")
+  pincode         String?
+  latitude        Float?
+  longitude       Float?
+
+  // Details
+  yearBuilt       Int?
+  furnishing      Furnishing     @default(UNFURNISHED)
+  parking         Int            @default(0)
+  floor           Int?
+  totalFloors     Int?
+  facing          String?
+
+  // Media & Features
+  images          String[]
+  amenities       String[]
+  features        String[]
+
+  // AI / Investment
+  investmentScore Int?           // 0-100
+  appreciation    Float?         // % per year
+  rentalYield     Float?         // % per year
+
+  // Flags
+  isFeatured      Boolean        @default(false)
+  isTrending      Boolean        @default(false)
+  isVerified      Boolean        @default(false)
+
+  // Owner
+  ownerId         String?
+  owner           User?          @relation("PropertyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  // Agent contact
+  agentName       String?
+  agentEmail      String?
+  agentPhone      String?
+
+  views           Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  savedBy         SavedProperty[]
+  inquiries       PropertyInquiry[]
+  visits          PropertyVisit[]
+
+  @@index([city])
+  @@index([propertyType])
+  @@index([listingType])
+  @@index([status])
+  @@index([isFeatured])
+  @@index([isTrending])
+}
+
+enum PropertyType {
+  APARTMENT
+  VILLA
+  HOUSE
+  PLOT
+  COMMERCIAL
+  OFFICE
+  PENTHOUSE
+  STUDIO
+}
+
+enum ListingType {
+  SALE
+  RENT
+}
+
+enum PropertyStatus {
+  ACTIVE
+  PENDING
+  SOLD
+  RENTED
+  INACTIVE
+}
+
+enum Furnishing {
+  FURNISHED
+  SEMI_FURNISHED
+  UNFURNISHED
+}
+
+// =====================================================
+// SAVED PROPERTY
+// =====================================================
+model SavedProperty {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+  @@index([userId])
+  @@index([propertyId])
+}
+
+// =====================================================
+// PROPERTY INQUIRY
+// =====================================================
+model PropertyInquiry {
+  id         String        @id @default(cuid())
+  userId     String?
+  propertyId String
+
+  name       String
+  email      String
+  phone      String?
+  message    String        @db.Text
+  status     InquiryStatus @default(NEW)
+
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  user       User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  property   Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([userId])
+  @@index([status])
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+// =====================================================
+// PROPERTY VISIT
+// =====================================================
+model PropertyVisit {
+  id          String      @id @default(cuid())
+  userId      String?
+  propertyId  String
+
+  name        String
+  email       String
+  phone       String?
+  visitDate   DateTime
+  visitTime   String
+  notes       String?
+  status      VisitStatus @default(SCHEDULED)
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  property    Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([userId])
+  @@index([status])
+  @@index([visitDate])
+}
+
+enum VisitStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+// =====================================================
+// RECENT SEARCH
+// =====================================================
+model RecentSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  query     String
+  filters   Json?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
